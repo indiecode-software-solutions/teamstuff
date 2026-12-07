@@ -111,8 +111,16 @@ function InternalForumPage() {
   const [isDeleting, setIsDeleting] = useState(false);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const postBodyRef = useRef<HTMLTextAreaElement>(null);
   const searchParams = Route.useSearch();
   const highlightedPostId = searchParams.post;
+
+  useEffect(() => {
+    const el = postBodyRef.current;
+    if (!el) return;
+    el.style.height = "auto";
+    el.style.height = `${el.scrollHeight}px`;
+  }, [postBody, isComposerExpanded]);
 
   const fetchInitialData = async () => {
     setIsLoading(true);
@@ -457,6 +465,7 @@ function InternalForumPage() {
             {/* Description & Image Preview */}
             <div className="forum-composer-expanded-fields">
               <textarea
+                ref={postBodyRef}
                 placeholder="Write your thoughts, discussion points, or announcement details..."
                 value={postBody}
                 onFocus={() => setIsComposerExpanded(true)}

@@ -107,7 +107,8 @@
   font-size: 13.5px;
   font-family: var(--font-sans, sans-serif);
   line-height: 1.55;
-  resize: vertical;
+  resize: none;
+  overflow-y: hidden;
   min-height: 60px;
   outline: none;
   box-sizing: border-box;
