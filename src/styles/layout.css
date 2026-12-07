@@ -140,7 +140,6 @@
   font-family: 'Poppins', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
   font-size: 1.1875rem;
   font-weight: var(--font-weight-semibold);
-  letter-spacing: -0.025em;
   color: var(--color-text-primary);
   white-space: nowrap;
   overflow: hidden;
