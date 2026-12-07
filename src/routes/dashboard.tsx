@@ -2060,6 +2060,25 @@ function DashboardPage() {
                       )}
                   </div>
 
+                  {/* Attachment Image Preview (first above title/body) */}
+                  {post.imageUrl && (
+                    <div
+                      className="hub-announcement-image-wrap"
+                      onClick={() =>
+                        navigate({
+                          to: "/internal-forum",
+                          search: { post: post.id },
+                        })
+                      }
+                    >
+                      <img
+                        src={post.imageUrl}
+                        alt={post.title || "Announcement attachment"}
+                        className="hub-announcement-image"
+                      />
+                    </div>
+                  )}
+
                   <h4 className="hub-announcement-title">
                     {post.title}
                   </h4>
@@ -2169,25 +2188,6 @@ function DashboardPage() {
                         </div>
                       );
                     })()}
-
-                  {/* Attachment Image Preview */}
-                  {post.imageUrl && (
-                    <div
-                      className="hub-announcement-image-wrap"
-                      onClick={() =>
-                        navigate({
-                          to: "/internal-forum",
-                          search: { post: post.id },
-                        })
-                      }
-                    >
-                      <img
-                        src={post.imageUrl}
-                        alt={post.title || "Announcement attachment"}
-                        className="hub-announcement-image"
-                      />
-                    </div>
-                  )}
 
                   {post.postType !== "poll" && (
                     <button
