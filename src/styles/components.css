@@ -1517,7 +1517,7 @@
   position: fixed;
   inset: 0;
   background-color: rgba(0, 0, 0, 0.4);
-  z-index: 50;
+  z-index: 1050;
   backdrop-filter: blur(4px);
 }
 
@@ -1533,7 +1533,7 @@
   padding: var(--space-6);
   box-shadow: var(--shadow-xl, 0 20px 25px -5px rgba(0, 0, 0, 0.1));
   border: 1px solid var(--color-border);
-  z-index: 50;
+  z-index: 1051;
   outline: none;
 }
 
@@ -1549,7 +1549,7 @@
   padding: var(--space-6);
   box-shadow: var(--shadow-xl, 0 20px 25px -5px rgba(0, 0, 0, 0.1));
   border: 1px solid var(--color-border);
-  z-index: 50;
+  z-index: 1051;
   outline: none;
 }
 
@@ -2720,7 +2720,7 @@
 .ui-dialog-overlay {
   position: fixed;
   inset: 0;
-  z-index: 50;
+  z-index: 1050;
   background-color: rgba(0, 0, 0, 0.6);
   backdrop-filter: blur(2px);
 }
@@ -2729,7 +2729,7 @@
   position: fixed;
   left: 50%;
   top: 50%;
-  z-index: 50;
+  z-index: 1051;
   width: 92%;
   max-width: 540px;
   max-height: min(90vh, 760px);
@@ -2785,7 +2785,7 @@
 
 /* Dropdown Menu & Context Menu & Menubar */
 .ui-popover-content {
-  z-index: 50;
+  z-index: 1100;
   min-width: 128px;
   overflow: hidden;
   border-radius: var(--radius-lg);

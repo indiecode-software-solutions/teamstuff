@@ -904,6 +904,8 @@ function ApprovalsPage() {
     ).length;
   };
 
+  const activeTypeConfig = APPROVAL_TYPES_CONFIG.find((c) => c.value === requestType);
+
   let approvalsSubLabel = "All Requests";
   if (viewMode === "create") {
     approvalsSubLabel = activeTypeConfig ? `New ${activeTypeConfig.label} Request` : "New Request";
