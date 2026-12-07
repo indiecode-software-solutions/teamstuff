@@ -48,6 +48,7 @@ import { Toaster } from "../components/ui/sonner";
 import { TrialExpiredPaywall } from "../components/billing/TrialExpiredPaywall";
 import {
   MAX_PROFILE_PHOTO_BYTES,
+  sanitizeProfilePhoto,
   uploadProfilePhoto,
 } from "../lib/profile-photo";
 import {
@@ -477,6 +478,13 @@ function RootComponent() {
     }>;
   }>({ open: false, totalPending: 0, missingMandatoryCount: 0, rejectedCount: 0, items: [] });
 
+  // Login Notification Popup for Skipped / Incomplete Profile Photo & Bio
+  const [pendingProfileAlert, setPendingProfileAlert] = React.useState<{
+    open: boolean;
+    missingPhoto: boolean;
+    missingBio: boolean;
+  }>({ open: false, missingPhoto: false, missingBio: false });
+
   // Derived combined properties
   const phone = phoneDigits.join("");
   const emergencyPhone = emergencyPhoneDigits.join("");
@@ -491,6 +499,16 @@ function RootComponent() {
     }, 9000);
     return () => clearTimeout(timer);
   }, [pendingDocAlert.open]);
+
+  // Auto-dismiss pending profile & bio reminder after 9s countdown
+  React.useEffect(() => {
+    if (!pendingProfileAlert.open) return;
+    const timer = setTimeout(() => {
+      sessionStorage.setItem("profile_completion_reminder_dismissed", "true");
+      setPendingProfileAlert((prev) => ({ ...prev, open: false }));
+    }, 9000);
+    return () => clearTimeout(timer);
+  }, [pendingProfileAlert.open]);
 
   const handlePostalCodeChange = async (postalVal: string, currentCountry: string) => {
     setPostal(postalVal);
@@ -605,7 +623,7 @@ function RootComponent() {
     try {
       const { data, error } = await supabase
         .from("profiles")
-        .select("onboarding_status, company_id")
+        .select("onboarding_status, company_id, profile_photo, notes")
         .eq("id", uid)
         .single();
       if (!error && data) {
@@ -638,6 +656,21 @@ function RootComponent() {
                   items: pendingInfo.items,
                 });
               }
+            }
+
+            // Check if user skipped or still hasn't completed Profile Photo or Bio
+            const isProfileDismissed =
+              sessionStorage.getItem("profile_completion_reminder_dismissed") === "true";
+            const hasPhoto = Boolean(sanitizeProfilePhoto((data as any).profile_photo));
+            const hasBio = Boolean(String((data as any).notes || "").trim());
+            if (!isProfileDismissed && (!hasPhoto || !hasBio)) {
+              setPendingProfileAlert({
+                open: true,
+                missingPhoto: !hasPhoto,
+                missingBio: !hasBio,
+              });
+            } else if (hasPhoto && hasBio) {
+              setPendingProfileAlert({ open: false, missingPhoto: false, missingBio: false });
             }
           }
         }
@@ -742,8 +775,12 @@ function RootComponent() {
       if (!session) {
         setSessionUser(null);
         setProfileStatus(null);
+        setPendingDocAlert({ open: false, totalPending: 0, missingMandatoryCount: 0, rejectedCount: 0, items: [] });
+        setPendingProfileAlert({ open: false, missingPhoto: false, missingBio: false });
         try {
           sessionStorage.removeItem("cached_onboarding_status");
+          sessionStorage.removeItem("doc_submission_reminder_dismissed");
+          sessionStorage.removeItem("profile_completion_reminder_dismissed");
         } catch (e) {}
         setCheckingStatus(false);
         const currentPath = window.location.pathname;
@@ -949,12 +986,13 @@ function RootComponent() {
     }
   };
 
-  const handleOnboardingSubmit = async () => {
+  const handleOnboardingSubmit = async (options?: { skipPhotoAndBio?: boolean }) => {
     if (!sessionUser) return;
+    const skipPhotoAndBio = Boolean(options?.skipPhotoAndBio);
     setCheckingStatus(true);
     try {
       let finalPhotoUrl: string | null = null;
-      if (uploadedPhotoBase64) {
+      if (!skipPhotoAndBio && uploadedPhotoBase64) {
         // Upload the user's own photo before persisting the profile
         const { data: profRow } = await supabase
           .from("profiles")
@@ -999,6 +1037,8 @@ function RootComponent() {
         console.warn("KYC doc upload error during onboarding:", docErr);
       }
 
+      const finalBio = skipPhotoAndBio ? null : onboardBio.trim() || null;
+
       const { error } = await supabase
         .from("profiles")
         .update({
@@ -1017,7 +1057,7 @@ function RootComponent() {
           account_no: account,
           pan: pan,
           profile_photo: finalPhotoUrl,
-          notes: onboardBio.trim(),
+          notes: finalBio,
           onboarding_status: "Completed",
           updated_at: new Date().toISOString(),
         })
@@ -1191,7 +1231,7 @@ function RootComponent() {
                     ? "Add your salary account details for direct deposit and tax filing."
                     : onboardStep === 5
                     ? "Upload required verification documents for compliance."
-                    : "Upload a professional headshot and a brief introduction about yourself."}
+                    : "Upload a profile photo and short bio, or skip and complete them later."}
                 </p>
               </div>
             {onboardStep === 1 && (
@@ -1691,15 +1731,14 @@ function RootComponent() {
                 {/* About You / Bio */}
                 <div className="onboard-form-group">
                   <div className="onboard-label">
-                    <span>About You *</span>
+                    <span>About You</span>
                     <span style={{ fontSize: "0.6875rem", color: "#71717a" }}>
-                      Min. 10 characters ({onboardBio.trim().length}/10)
+                      Optional
                     </span>
                   </div>
                   <textarea
                     rows={3}
-                    required
-                    placeholder="Short introduction for your company team directory..."
+                    placeholder="Short introduction for your company team directory (optional)..."
                     value={onboardBio}
                     onChange={(e) => setOnboardBio(e.target.value)}
                     className="onboard-textarea"
@@ -1747,15 +1786,23 @@ function RootComponent() {
                   </button>
                 </div>
               ) : (
-                <button
-                  type="button"
-                  disabled={!uploadedPhotoBase64 || !onboardBio.trim() || onboardBio.trim().length < 10}
-                  onClick={handleOnboardingSubmit}
-                  className="onboard-btn-primary"
-                >
-                  <span>Complete Onboarding</span>
-                  <ArrowRight size={14} />
-                </button>
+                <div style={{ display: "flex", gap: "0.5rem", alignItems: "center" }}>
+                  <button
+                    type="button"
+                    onClick={() => handleOnboardingSubmit({ skipPhotoAndBio: true })}
+                    className="onboard-btn-skip"
+                  >
+                    Skip
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleOnboardingSubmit()}
+                    className="onboard-btn-primary"
+                  >
+                    <span>Complete Onboarding</span>
+                    <ArrowRight size={14} />
+                  </button>
+                </div>
               )}
             </div>
           </div>
@@ -2258,58 +2305,116 @@ function RootComponent() {
           />
         )}
 
-      {/* Timed Bottom-Center Notification Reminder for Pending KYC Documents */}
-      {pendingDocAlert.open && (
-        <aside
-          role="alert"
-          aria-live="polite"
-          className="pending-docs-floating-banner"
-        >
-          <div className="pending-docs-banner-content">
-            <div className="pending-docs-icon-wrap">
-              <FileText size={18} />
-            </div>
+      {/* Timed Bottom-Center Notification Reminders (Pending KYC Docs & Incomplete Profile) */}
+      {(pendingDocAlert.open || pendingProfileAlert.open) && !isPublicView && (
+        <div className="floating-alerts-stack">
+          {pendingDocAlert.open && (
+            <aside
+              role="alert"
+              aria-live="polite"
+              className="pending-docs-floating-banner"
+            >
+              <div className="pending-docs-banner-content">
+                <div className="pending-docs-icon-wrap">
+                  <FileText size={18} />
+                </div>
 
-            <div className="pending-docs-text-group">
-              <p className="pending-docs-title">
-                Documents Pending
-              </p>
-              <p className="pending-docs-subtitle">
-                {pendingDocAlert.totalPending} verification document{pendingDocAlert.totalPending > 1 ? "s" : ""} required
-              </p>
-            </div>
+                <div className="pending-docs-text-group">
+                  <p className="pending-docs-title">
+                    Documents Pending
+                  </p>
+                  <p className="pending-docs-subtitle">
+                    {pendingDocAlert.totalPending} verification document{pendingDocAlert.totalPending > 1 ? "s" : ""} required
+                  </p>
+                </div>
 
-            <div className="pending-docs-actions">
-              <button
-                type="button"
-                onClick={() => {
-                  sessionStorage.setItem("doc_submission_reminder_dismissed", "true");
-                  setPendingDocAlert((prev) => ({ ...prev, open: false }));
-                }}
-                className="pending-docs-btn-secondary"
-              >
-                Remind Later
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  sessionStorage.setItem("doc_submission_reminder_dismissed", "true");
-                  setPendingDocAlert((prev) => ({ ...prev, open: false }));
-                  navigate({ to: "/profile" });
-                  if (typeof window !== "undefined") {
-                    window.location.hash = "#documents";
-                  }
-                }}
-                className="pending-docs-btn-primary"
-              >
-                Upload
-              </button>
-            </div>
+                <div className="pending-docs-actions">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      sessionStorage.setItem("doc_submission_reminder_dismissed", "true");
+                      setPendingDocAlert((prev) => ({ ...prev, open: false }));
+                    }}
+                    className="pending-docs-btn-secondary"
+                  >
+                    Remind Later
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      sessionStorage.setItem("doc_submission_reminder_dismissed", "true");
+                      setPendingDocAlert((prev) => ({ ...prev, open: false }));
+                      navigate({ to: "/profile" });
+                      if (typeof window !== "undefined") {
+                        window.location.hash = "#documents";
+                      }
+                    }}
+                    className="pending-docs-btn-primary"
+                  >
+                    Upload
+                  </button>
+                </div>
 
-            {/* Timed progress indicator line */}
-            <div className="pending-docs-progress-line" />
-          </div>
-        </aside>
+                {/* Timed progress indicator line */}
+                <div className="pending-docs-progress-line" />
+              </div>
+            </aside>
+          )}
+
+          {pendingProfileAlert.open && (
+            <aside
+              role="alert"
+              aria-live="polite"
+              className="pending-docs-floating-banner"
+            >
+              <div className="pending-docs-banner-content">
+                <div className="pending-docs-icon-wrap">
+                  <UserIcon size={18} />
+                </div>
+
+                <div className="pending-docs-text-group">
+                  <p className="pending-docs-title">
+                    Profile Incomplete
+                  </p>
+                  <p className="pending-docs-subtitle">
+                    {pendingProfileAlert.missingPhoto && pendingProfileAlert.missingBio
+                      ? "Add your profile photo and bio"
+                      : pendingProfileAlert.missingPhoto
+                        ? "Add your profile photo for the team directory"
+                        : "Add a short bio about yourself"}
+                  </p>
+                </div>
+
+                <div className="pending-docs-actions">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      sessionStorage.setItem("profile_completion_reminder_dismissed", "true");
+                      setPendingProfileAlert((prev) => ({ ...prev, open: false }));
+                    }}
+                    className="pending-docs-btn-secondary"
+                  >
+                    Remind Later
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      sessionStorage.setItem("profile_completion_reminder_dismissed", "true");
+                      setPendingProfileAlert((prev) => ({ ...prev, open: false }));
+                      navigate({ to: "/profile", hash: "edit-profile" });
+                    }}
+                    className="pending-docs-btn-primary"
+                  >
+                    Complete
+                  </button>
+                </div>
+
+                {/* Timed progress indicator line */}
+                <div className="pending-docs-progress-line" />
+              </div>
+            </aside>
+          )}
+        </div>
       )}
 
       <Toaster richColors closeButton position="bottom-center" />

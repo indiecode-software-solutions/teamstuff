@@ -192,6 +192,21 @@ function ProfilePage() {
     fetchProfile();
   }, []);
 
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const syncFromHash = () => {
+      if (window.location.hash === "#documents") {
+        setActiveTab("documents");
+      } else if (window.location.hash === "#edit-profile") {
+        setActiveTab("personal");
+        setIsEditing(true);
+      }
+    };
+    syncFromHash();
+    window.addEventListener("hashchange", syncFromHash);
+    return () => window.removeEventListener("hashchange", syncFromHash);
+  }, []);
+
   const [editForm, setEditForm] = useState<Partial<ProfileData>>({});
   const [avatarPickerOpen, setAvatarPickerOpen] = useState(false);
   const [pendingPhoto, setPendingPhoto] = useState<{

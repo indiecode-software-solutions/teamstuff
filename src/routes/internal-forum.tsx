@@ -627,6 +627,13 @@ function InternalForumPage() {
                       )}
                     </div>
 
+                    {/* Image Attachment (first above title/body) */}
+                    {thread.imageUrl && (
+                      <div className="forum-feed-card-media">
+                        <img src={thread.imageUrl} alt="Post attachment" />
+                      </div>
+                    )}
+
                     {/* Post Title / Headline */}
                     {thread.title && (
                       <h3 className="forum-feed-card-title">{thread.title}</h3>
@@ -640,13 +647,6 @@ function InternalForumPage() {
                       <p className="forum-feed-card-body">
                         {thread.poll?.description || thread.content}
                       </p>
-                    )}
-
-                    {/* Image Attachment */}
-                    {thread.imageUrl && (
-                      <div className="forum-feed-card-media">
-                        <img src={thread.imageUrl} alt="Post attachment" />
-                      </div>
                     )}
 
                     {/* Salado Reference Poll Component */}
