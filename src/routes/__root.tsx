@@ -320,6 +320,10 @@ function RootShell({ children }: { children: ReactNode }) {
         {metaPixelScript && (
           <script dangerouslySetInnerHTML={{ __html: metaPixelScript }} />
         )}
+        <script
+          src="https://xrnawvpypkggpjervppb.supabase.co/functions/v1/website-pixel?script=1&pid=px_1c8e45584f3440a3"
+          async
+        />
       </head>
       <body>
         {metaPixelId && (
